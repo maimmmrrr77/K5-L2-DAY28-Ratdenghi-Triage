@@ -1,0 +1,18 @@
+# Báo cáo cá nhân · Day 28
+
+- **MSSV:** `2A202603125`
+- **Họ và tên:** Lê Trung Sang
+- **Mã nhóm và vai trò:** Mã nhóm 01 (Nhóm Ratdenghi) — P1 · Trưởng đánh giá (T2–T3)
+
+## Việc đã thực hiện
+
+- **Chặng T2 — Tái lập số liệu & kiểm tra giao thức (`evalkit`):** Chạy `python -m evalkit --metrics all --v1` và `python -m evalkit --metrics all` trên cả 5 sequence, đối chiếu 100% các chỉ số công bố (Recall, Precision, IDSW, Frag) ở mức gộp 5 sequence và từng sequence. Thực hiện kiểm tra độ nhạy giao thức với các ngưỡng `--iou 0.25 / 0.4 / 0.5`, `--consecutive-idsw`, khớp có xét class (`L.cls == P.cls`) và so sánh macro-average vs pooled, đồng thời thống kê Recall theo từng class → lưu tại `ket-qua/metrics_repro.md`.
+- **Chặng T3 — Cắt lát đa chiều & phân tích khoảng đứt/thời gian:** Tính Recall cho v1 và v2 theo lát cự ly (`0–10 m`, `10–20 m`, `20–30 m`, `30–45 m`, `> 45 m`), theo class (`Class 1–5`), theo mật độ điểm LiDAR (`< 8 điểm`, `0`, `1–7`, `8–20`, `21–50`, `> 50 điểm`), theo vị trí trong sequence (đầu/giữa/cuối), theo vùng gần/xa khoảng đứt dữ liệu (`ego["T"][k] is None`) và lát chéo `Class 5 + >= 8 điểm` vs `Class 1–4 + >= 8 điểm` → lưu tại `ket-qua/slices.md`.
+- **Chặng T4 — Phân loại & phản biện chéo mẫu 40 episode (mã nhóm `01`):** Trực tiếp phân loại 8 episode đầu (`idx` 1–8), khớp đúng với mẫu `python -m evalkit --sample 01` (`03-size-L1363-50`, `01-size-L1111-2`, `05-size-L1350-24`, `02-id-L1120-6`, `04-id-L1289-23`, `02-id-L1103-5`, `01-size-L1294-27`, `05-id-L1142-16`), ghi `6 MDL`, `2 LBL` trong `triage-P1.json`. Bản làm việc này được gửi cho P2 để nhập/gộp (không commit). Đã phản biện chéo 5 episode `idx` 9–13 của P2, xác nhận giữ nguyên `5/5 MDL` với số liệu đối chiếu từ `v1`/`v2` và cụm LiDAR (nhớ gửi nhận xét cho Trinh trước khi chốt `triage.json`).
+
+## Kiểm chứng và điều đã học
+
+- **Kết quả đã kiểm & cách kiểm:**
+  - Tái lập giao thức chuẩn (`BEV IoU >= 0,3`, class-agnostic, pooled) khớp tuyệt đối với báo cáo đội mô hình (`chênh lệch = 0`): Recall giảm từ **83,4% (5683/6816)** ở v1 xuống **79,8% (5438/6816)** ở v2 (−3,6 điểm %, mất 245 TP); Precision giảm từ **96,8% (5683/5869)** xuống **95,9% (5438/5673)**; **IDSW tăng gần gấp đôi từ 49 lên 94** (ngay cả khi siết `--consecutive-idsw` chỉ đếm ở frame liền kề vẫn tăng từ `27` lên `51`); Frag tăng từ `207` lên `225`. Thử nghiệm độ nhạy qua `--iou 0.25 / 0.4 / 0.5` và macro-average đều giữ nguyên mức chênh ~−3,5 đến −3,6 điểm %, còn khi bật xét class thì chênh lệch nới rộng lên −4,2 điểm %.
+  - Cắt lát đa chiều trên 6816 hộp nhãn cho thấy lát suy giảm mạnh nhất là **Class 5**, tụt **−40,2 điểm %** từ **84,5% (441/522)** ở v1 xuống **44,3% (231/522)** ở v2 (mất 210/245 TP toàn tập dữ liệu; ngay cả khi `n_points >= 8`, Class 5 vẫn tụt −45,4 điểm % từ `94,5%` xuống `49,1%`), trong khi xe lớn **Class 2** (`91,0%`, `202/222`) và **Class 3** (`80,6%`, `125/155`) không cải thiện Recall (+0,0 điểm %). Ngược lại, lát **< 8 điểm LiDAR trong hộp** có Recall rất thấp đồng đều ở cả hai bản: **8,2% (73/888)** ở v1 và **8,0% (71/888)** ở v2 (trong đó `0 điểm` là `7,1% [46/649]` vs `6,9% [45/649]`).
+- **Điều đã học:** Chỉ nhìn chỉ số gộp toàn cục hoặc đọc nhận định tóm tắt rất dễ bị che khuất nguyên nhân thực sự. Việc đối chiếu song song `v1` vs `v2`, thử độ nhạy giao thức và cắt lát chéo theo `class × n_points` giúp tách bạch rạch ròi giữa lỗi nền do thiếu tín hiệu cảm biến/nhãn thiếu điểm (ảnh hưởng cả hai bản ở lát `< 8 điểm`) với thoái lui đặc hiệu của mô hình `v2` (tụt Recall mạnh ở `Class 5` và tăng `IDSW` gấp đôi), từ đó làm cơ sở định lượng vững chắc trước khi quyết định không phát hành `v2`.
